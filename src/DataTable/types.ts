@@ -1,0 +1,33 @@
+import type { TableProps } from 'antd'
+import type { ReactNode } from 'react'
+
+/** 操作项：icon 由使用方注入 ReactNode（如 @ant-design/icons 元素），库不绑定图标体系 */
+export interface TableAction<RecordType = Record<string, unknown>> {
+	title?: ReactNode | ((record: RecordType) => ReactNode)
+	// 传 icon 即图标按钮模式（Tooltip 提示 title），不传即文字按钮模式
+	icon?: ReactNode
+	confirm?: boolean
+	confirmText?: ReactNode | ((record: RecordType) => ReactNode)
+	disabled?: (record: RecordType) => boolean
+	hidden?: (record: RecordType) => boolean
+	onClick: (record: RecordType) => void
+}
+
+export type DataTableProps<RecordType extends object = Record<string, unknown>> = Omit<
+	TableProps<RecordType>,
+	'rowKey' | 'children'
+> & {
+	rowKey: NonNullable<TableProps<RecordType>['rowKey']>
+	/** 填满父容器可用高度，父容器需限定高度；显式 scroll.y 优先，virtual 不启用此模式 */
+	autoHeight?: boolean
+	/** 显示业务列前的序号列，默认关闭，按页码和每页条数跨页连续编号 */
+	showIndex?: boolean
+	/** 序号列固定在左侧，默认关闭；需同时开启 showIndex 并配置 scroll.x */
+	indexFixed?: boolean
+	/** 默认字段列的空值占位，默认 '--'；仅替换 null、undefined、''，传 null 可保持空白 */
+	emptyPlaceholder?: ReactNode
+	actions?: TableAction<RecordType>[]
+	maxAction?: number
+	// antd 的 fixed 需配合 scroll.x 才生效
+	actionFixed?: boolean
+}

@@ -1,0 +1,204 @@
+:where(.crud-kit-form, .crud-kit-table, .crud-kit-page) {
+	min-width: 0;
+}
+
+:where(.crud-kit-page) {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+:where(.crud-kit-page-auto-height) {
+	height: 100%;
+	min-height: 0;
+}
+
+:where(.crud-kit-page) > :not(.crud-kit-table) {
+	flex-shrink: 0;
+}
+
+:where(.crud-kit-page-toolbar) {
+	display: flex;
+	justify-content: flex-end;
+}
+
+:where(.crud-kit-table-ellipsis) {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* antd 6 的 Spin 与 Table 包装层共同伸缩，表头和分页不参与收缩 */
+.crud-kit-table-auto-height {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	height: 100%;
+	min-height: 0;
+}
+
+.crud-kit-table-auto-height > .ant-spin,
+.crud-kit-table-auto-height > .ant-spin > .ant-spin-container,
+.crud-kit-table-auto-height > .ant-spin > .ant-spin-container > .ant-table,
+.crud-kit-table-auto-height > .ant-spin > .ant-spin-container > .ant-table > .ant-table-container {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+}
+
+.crud-kit-table-auto-height .ant-table-container > .ant-table-body {
+	flex: 1;
+	min-height: 0;
+	/* biome-ignore lint/complexity/noImportantStyles: 覆盖 antd 的内联 scroll，透明槽位用于表头对齐 */
+	overflow-y: auto !important;
+	scrollbar-gutter: stable;
+}
+
+.crud-kit-table-auto-height .ant-table-container > .ant-table-header,
+.crud-kit-table-auto-height .ant-table-container > .ant-table-summary,
+.crud-kit-table-auto-height .ant-table > .ant-table-title,
+.crud-kit-table-auto-height .ant-table > .ant-table-footer,
+.crud-kit-table-auto-height > .ant-spin > .ant-spin-container > .ant-table-pagination {
+	flex-shrink: 0;
+}
+
+:where(.crud-kit-form-fields) {
+	display: grid;
+	grid-template-columns: repeat(var(--crud-kit-columns, 2), minmax(0, 1fr));
+	column-gap: var(--crud-kit-column-gap, 16px);
+}
+
+:where(.crud-kit-form-field) {
+	min-width: 0;
+	grid-column: span var(--crud-kit-field-span, 1);
+}
+
+:where(.crud-kit-form-field-block) {
+	grid-column: 1 / -1;
+}
+
+:where(.crud-kit-form-fields-flex) {
+	display: flex;
+	flex-wrap: wrap;
+}
+
+:where(.crud-kit-form-fields-flex) > :where(.crud-kit-form-field) {
+	width: 240px;
+	max-width: 100%;
+}
+
+:where(.crud-kit-form-fields-flex) > :where(.crud-kit-form-field-block) {
+	width: 100%;
+}
+
+:where(.crud-kit-form-fields-flex) > :where(.crud-kit-search-actions) {
+	margin-inline-start: auto;
+}
+
+:where(.crud-kit-password-input) {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+:where(.crud-kit-password-input) > :where(.ant-input-affix-wrapper) {
+	flex: 1;
+	min-width: 0;
+}
+
+:where(.crud-kit-password-input) > :where(.ant-btn) {
+	flex-shrink: 0;
+}
+
+/* 不用 :where()：零优先级压不过 antd 的 .ant-form-item margin，行高会被撑大导致按钮错位 */
+.crud-kit-search .ant-form-item {
+	margin-bottom: 0;
+}
+
+:where(.crud-kit-search) :where(.crud-kit-form-fields) {
+	row-gap: 16px;
+}
+
+:where(.crud-kit-search-actions) {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	grid-column-start: var(--crud-kit-columns, 4);
+}
+
+.crud-kit-search-fold {
+	display: inline-flex;
+	align-items: center;
+	padding-inline: 0;
+}
+
+/* CSS 画的 chevron：两条斜线随折叠态旋转过渡，比切换两个图标多了动画 */
+.crud-kit-search-arrow {
+	--size: calc(var(--font-size, 1rem) / 7 * 5);
+	--line-width: calc(var(--size) * 0.6);
+	--line-height: calc(var(--size) * 0.15);
+	--offset: calc(var(--size) * 0.25);
+	--motion: var(--motion-duration, 0.2s) var(--motion-ease-in-out, cubic-bezier(0.645, 0.045, 0.355, 1));
+
+	position: relative;
+	width: var(--size);
+	transform: translateY(calc(var(--size) * 0.1));
+	transition:
+		transform var(--motion),
+		opacity var(--motion);
+}
+
+.crud-kit-search-arrow::before,
+.crud-kit-search-arrow::after {
+	position: absolute;
+	content: "";
+	width: var(--line-width);
+	height: var(--line-height);
+	background-color: currentcolor;
+	transition:
+		background var(--motion),
+		transform var(--motion),
+		top var(--motion);
+}
+
+.crud-kit-search-arrow::before {
+	transform: rotate(-45deg) translateX(var(--offset));
+}
+
+.crud-kit-search-arrow::after {
+	transform: rotate(45deg) translateX(calc(var(--offset) * -1));
+}
+
+.crud-kit-search-arrow-up {
+	transform: translateY(calc(var(--size) * -0.2));
+}
+
+.crud-kit-search-arrow-up::before {
+	transform: rotate(45deg) translateX(var(--offset));
+}
+
+.crud-kit-search-arrow-up::after {
+	transform: rotate(-45deg) translateX(calc(var(--offset) * -1));
+}
+
+@media (max-width: 575px) {
+	:where(.crud-kit-form-fields) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	:where(.crud-kit-form-field) {
+		grid-column: 1 / -1;
+	}
+
+	:where(.crud-kit-form-fields-flex) > :where(.crud-kit-form-field) {
+		width: 100%;
+	}
+
+	:where(.crud-kit-search-actions) {
+		grid-column-start: auto;
+		justify-content: flex-start;
+	}
+}
