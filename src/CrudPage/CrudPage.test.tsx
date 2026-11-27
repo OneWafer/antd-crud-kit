@@ -297,6 +297,102 @@ describe('配置式 CrudPage', () => {
 		expect((screen.getAllByRole('button', { name: '检查账号' })[1] as HTMLButtonElement).disabled).toBe(true)
 	})
 
+	it('自定义行操作 onError 接管错误反馈，执行期间仅触发行转圈', async () => {
+		const { config } = fixture()
+		let reject: (reason: unknown) => void = () => {}
+		const onError = vi.fn()
+		config.actions = [
+			{
+				key: 'custom',
+				title: '行操作',
+				onClick: () =>
+					new Promise<void>((_, fail) => {
+						reject = fail
+					}),
+				onError
+			}
+		]
+		render(<CrudPage config={config} />)
+		await screen.findByRole('cell', { name: '用户10' })
+		const buttons = () => screen.getAllByRole('button', { name: /行操作/ })
+		firstAction('行操作')
+		await waitFor(() => expect(buttons()[0].classList.contains('ant-btn-loading')).toBe(true))
+		expect(buttons()[1].classList.contains('ant-btn-loading')).toBe(false)
+		expect((buttons()[1] as HTMLButtonElement).disabled).toBe(true)
+		await act(async () => {
+			reject(new Error('操作失败'))
+		})
+		expect(onError).toHaveBeenCalledTimes(1)
+		expect((onError.mock.calls[0][0] as Error).message).toBe('操作失败')
+		expect(screen.queryByText('操作失败')).toBeNull()
+		await waitFor(() => expect(buttons()[0].classList.contains('ant-btn-loading')).toBe(false))
+		expect((buttons()[1] as HTMLButtonElement).disabled).toBe(false)
+	})
+
+	it('行操作保留显式配置的按行 loading 与布尔 loading', async () => {
+		const { config, detail } = fixture()
+		const onClick = vi.fn()
+		config.actions = [
+			{ key: 'custom', title: '行操作', onClick, loading: record => record.id === 1 },
+			{ key: 'detail', title: '详情', action: 'detail', loading: true }
+		]
+		render(<CrudPage config={config} />)
+		await screen.findByRole('cell', { name: '用户1' })
+		const [first, second] = screen.getAllByRole('button', { name: /行操作/ })
+		const detailButtons = screen.getAllByRole('button', { name: /详情/ })
+		expect(first.classList.contains('ant-btn-loading')).toBe(true)
+		expect(second.classList.contains('ant-btn-loading')).toBe(false)
+		expect(detailButtons.every(button => button.classList.contains('ant-btn-loading'))).toBe(true)
+		fireEvent.click(first)
+		fireEvent.click(detailButtons[0])
+		expect(onClick).not.toHaveBeenCalled()
+		expect(detail).not.toHaveBeenCalled()
+		fireEvent.click(second)
+		await waitFor(() =>
+			expect(onClick).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 2 }), expect.anything())
+		)
+	})
+
+	it.each([
+		['字段', 'id'],
+		['函数', (record: User) => record.email]
+	] as const)('使用%s形式的 rowKey，刷新替换记录后仍只在触发行显示 loading', async (_, rowKey) => {
+		const { config, list } = fixture()
+		config.rowKey = rowKey
+		let finish = () => {}
+		const pending = new Promise<void>(resolve => {
+			finish = resolve
+		})
+		config.actions = [
+			{
+				key: 'custom',
+				title: '行操作',
+				onClick: async (_record, crud) => {
+					await crud.refresh()
+					await pending
+				}
+			}
+		]
+		render(<CrudPage config={config} />)
+		await screen.findByRole('cell', { name: '用户1' })
+		list.mockResolvedValueOnce({
+			data: [
+				{ id: typeof rowKey === 'function' ? 3 : 1, name: '更新后的记录', email: 'user1@example.com' },
+				{ id: 2, name: '其他记录', email: 'user2@example.com' }
+			],
+			total: 2
+		})
+		firstAction('行操作')
+		await screen.findByRole('cell', { name: '更新后的记录' })
+		const [active, other] = screen.getAllByRole('button', { name: /行操作/ })
+		expect(active.classList.contains('ant-btn-loading')).toBe(true)
+		expect(other.classList.contains('ant-btn-loading')).toBe(false)
+		await act(async () => {
+			finish()
+		})
+		expect(active.classList.contains('ant-btn-loading')).toBe(false)
+	})
+
 	it('只读页面不展示未配置能力，空数组可关闭默认工具栏与操作栏', async () => {
 		const { config, list } = fixture()
 		config.request = { list }

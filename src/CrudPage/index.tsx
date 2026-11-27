@@ -1,4 +1,5 @@
 import { Alert, Button, Modal, Popconfirm, Space, Spin, Typography } from 'antd'
+import type { Key } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { TableAction } from '../DataTable'
 import { DataTable } from '../DataTable'
@@ -33,7 +34,7 @@ export function CrudPage<
 		initialPageSize: config.initialPageSize
 	})
 	const id = useId()
-	const [customLoading, setCustomLoading] = useState<string | null>(null)
+	const [customLoading, setCustomLoading] = useState<{ key: string; rowKey?: Key } | null>(null)
 	const [customError, setCustomError] = useState<{ cause: unknown } | null>(null)
 	const [dismissedError, setDismissedError] = useState<CrudError | null>(null)
 	const customRunning = useRef(false)
@@ -47,20 +48,30 @@ export function CrudPage<
 	const busy = crud.saveLoading || crud.deleteLoading || customLoading !== null
 	const error = crud.error === dismissedError ? null : crud.error
 	const entity = config.entityName ?? '记录'
+	const { rowKey } = config
+	const getRowKey =
+		typeof rowKey === 'function' ? rowKey : (record: RecordType) => record[rowKey as keyof RecordType] as Key
 	const { pagination, rowSelection, ...table } = config.table
 	const selectionEnabled = rowSelection !== false && (rowSelection !== undefined || !!config.request.removeMany)
 	const { createValues, toValues, ...form } = config.form ?? {}
 	const { render: renderDetail, ...detailSettings } = config.detail ?? {}
 
-	const runCustom = async (key: string, operation: () => void | Promise<void>) => {
+	const runCustom = async (
+		key: string,
+		operation: () => void | Promise<void>,
+		onError?: (cause: unknown) => void,
+		rowKey?: Key
+	) => {
 		if (busy || customRunning.current || !mounted.current) return
 		customRunning.current = true
-		setCustomLoading(key)
+		setCustomLoading({ key, rowKey })
 		setCustomError(null)
 		try {
 			await operation()
 		} catch (cause) {
-			if (mounted.current) setCustomError({ cause })
+			if (!mounted.current) return
+			if (onError) onError(cause)
+			else setCustomError({ cause })
 		} finally {
 			customRunning.current = false
 			if (mounted.current) setCustomLoading(null)
@@ -111,10 +122,16 @@ export function CrudPage<
 			...item,
 			confirm: ('action' in item && item.action === 'remove') || item.confirm,
 			disabled: record => busy || !!item.disabled?.(record),
+			loading: record =>
+				!!(typeof item.loading === 'function' ? item.loading(record) : item.loading) ||
+				(!('action' in item) &&
+					customLoading?.key === `row:${item.key}` &&
+					customLoading.rowKey != null &&
+					customLoading.rowKey === getRowKey(record)),
 			onClick: record => {
 				if (busy || customRunning.current) return
 				if (!('action' in item)) {
-					void runCustom(`row:${item.key}`, () => item.onClick(record, crud))
+					void runCustom(`row:${item.key}`, () => item.onClick(record, crud), item.onError, getRowKey(record))
 				} else if (item.action === 'edit') {
 					edit(record)
 				} else if (item.action === 'detail') {
@@ -160,7 +177,7 @@ export function CrudPage<
 									? crud.listLoading
 									: action === 'removeSelected'
 										? crud.deleteLoading
-										: customLoading === `tool:${key}`
+										: customLoading?.key === `tool:${key}`
 							const button = (
 								<Button
 									key={key}
@@ -220,7 +237,7 @@ export function CrudPage<
 			)}
 			<DataTable<RecordType>
 				{...table}
-				rowKey={config.rowKey}
+				rowKey={rowKey}
 				autoHeight={config.autoHeight}
 				dataSource={crud.data}
 				loading={crud.listLoading}

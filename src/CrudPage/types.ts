@@ -42,6 +42,8 @@ export type CrudPageAction<
 		| { action: 'edit' | 'remove' | 'detail' }
 		| {
 				onClick: (record: RecordType, crud: CrudPageContext<RecordType, Filter, Values, Detail>) => void | Promise<void>
+				/** 配置后错误交给该回调反馈（如 message.error），不再进入页面级 Alert */
+				onError?: (cause: unknown) => void
 		  }
 	)
 

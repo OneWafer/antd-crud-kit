@@ -9,6 +9,7 @@ export interface TableAction<RecordType = Record<string, unknown>> {
 	confirm?: boolean
 	confirmText?: ReactNode | ((record: RecordType) => ReactNode)
 	disabled?: (record: RecordType) => boolean
+	loading?: boolean | ((record: RecordType) => boolean)
 	hidden?: (record: RecordType) => boolean
 	onClick: (record: RecordType) => void
 }
@@ -27,6 +28,8 @@ export type DataTableProps<RecordType extends object = Record<string, unknown>> 
 	/** 默认字段列的空值占位，默认 '--'；仅替换 null、undefined、''，传 null 可保持空白 */
 	emptyPlaceholder?: ReactNode
 	actions?: TableAction<RecordType>[]
+	/** 行内操作全部被 hidden 隐藏时渲染的占位内容，不传保持空白 */
+	emptyAction?: ReactNode
 	maxAction?: number
 	// antd 的 fixed 需配合 scroll.x 才生效
 	actionFixed?: boolean

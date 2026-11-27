@@ -35,7 +35,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					'透传 antd Table 属性，必须提供稳定 rowKey；size 默认 small 可覆盖。默认字段列空值显示 --，ellipsis 列溢出时显示 Tooltip；showIndex 显示跨页连续序号，indexFixed 将序号固定左侧。actions 支持确认/禁用/隐藏/截断/右固定。使用时引入 antd-crud-kit/style.css。示例数据为虚构数据。'
+					'透传 antd Table 属性，必须提供稳定 rowKey；size 默认 small 可覆盖。默认字段列空值显示 --，ellipsis 列溢出时显示 Tooltip；showIndex 显示跨页连续序号，indexFixed 将序号固定左侧。actions 支持确认/禁用/隐藏/加载/截断/右固定。使用时引入 antd-crud-kit/style.css。示例数据为虚构数据。'
 			}
 		}
 	}
@@ -285,5 +285,31 @@ export default function ActionTable() {
 				)}
 			</>
 		)
+	}
+}
+
+export const ActionLoading: Story = {
+	name: '行操作加载状态',
+	args: { ...Basic.args, rowKey: 'id', pagination: false },
+	parameters: {
+		docs: {
+			description: {
+				story: '点击「执行操作」模拟 1.5 秒异步任务。用 loading(record) 按行判断加载状态，其他行仍可操作。'
+			}
+		}
+	},
+	render: args => {
+		const [loadingIds, setLoadingIds] = useState<number[]>([])
+		const actions: TableAction<User>[] = [
+			{
+				title: '执行操作',
+				loading: record => loadingIds.includes(record.id),
+				onClick: ({ id }) => {
+					setLoadingIds(ids => [...ids, id])
+					setTimeout(() => setLoadingIds(ids => ids.filter(loadingId => loadingId !== id)), 1500)
+				}
+			}
+		]
+		return <DataTable<User> {...args} actions={actions} />
 	}
 }

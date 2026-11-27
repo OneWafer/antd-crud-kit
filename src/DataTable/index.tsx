@@ -1,5 +1,5 @@
 import type { TableColumnsType, TableColumnType } from 'antd'
-import { Button, Popconfirm, Space, Table, Tooltip } from 'antd'
+import { Button, Popconfirm, Space, Table, Tooltip, theme } from 'antd'
 import type { FocusEvent, MouseEvent, ReactNode } from 'react'
 import { useState } from 'react'
 import type { DataTableProps, TableAction } from './types'
@@ -70,13 +70,17 @@ function resolve<RecordType>(value: ReactNode | ((record: RecordType) => ReactNo
 function ActionCell<RecordType extends object>({
 	record,
 	actions,
-	maxAction
+	maxAction,
+	emptyAction
 }: {
 	record: RecordType
 	actions: TableAction<RecordType>[]
 	maxAction?: number
+	emptyAction?: ReactNode
 }) {
+	const { token } = theme.useToken()
 	const visible = actions.filter(action => !action.hidden?.(record))
+	if (!visible.length && emptyAction != null) return emptyAction
 	// shortcut: 超出 maxAction 的操作直接不渲染（与原实现一致），需要“更多”下拉时再升级
 	const showList = maxAction ? visible.slice(0, maxAction) : visible
 
@@ -84,21 +88,41 @@ function ActionCell<RecordType extends object>({
 		<Space size={4}>
 			{showList.map((action, index) => {
 				const title = resolve(action.title, record)
+				const loading = typeof action.loading === 'function' ? action.loading(record) : action.loading
 				const button = (
 					<Button
 						// biome-ignore lint/suspicious/noArrayIndexKey: actions 是静态配置，顺序稳定不会重排
 						key={index}
 						type='link'
 						size='small'
-						// 图标模式下按钮没有可见文字，用 title 补无障碍名字
-						aria-label={action.icon && typeof title === 'string' ? title : undefined}
+						aria-label={typeof title === 'string' || typeof title === 'number' ? String(title) : undefined}
+						aria-busy={loading || undefined}
 						disabled={action.disabled?.(record)}
+						loading={loading}
+						// antd 在 loading 结束后仍会播放退场动画，图标始终不占宽
+						styles={{
+							root: loading ? { opacity: 1 } : undefined,
+							icon: {
+								position: 'absolute',
+								justifyContent: 'center',
+								margin: 0,
+								pointerEvents: 'none',
+								fontSize: '1.2em',
+								color: token.colorLink
+							}
+						}}
 						onClick={(e: MouseEvent) => {
 							e.stopPropagation()
 							if (!action.confirm) action.onClick(record)
 						}}
 					>
-						{action.icon ? <Tooltip title={title}>{action.icon}</Tooltip> : title}
+						{loading ? (
+							<span style={{ opacity: 0, pointerEvents: 'none' }}>{action.icon ?? title}</span>
+						) : action.icon ? (
+							<Tooltip title={title}>{action.icon}</Tooltip>
+						) : (
+							title
+						)}
 					</Button>
 				)
 				if (!action.confirm) return button
@@ -112,9 +136,10 @@ function ActionCell<RecordType extends object>({
 						placement='topRight'
 						okText='确认'
 						cancelText='取消'
+						okButtonProps={loading ? { disabled: true } : undefined}
 						onConfirm={e => {
 							e?.stopPropagation()
-							action.onClick(record)
+							if (!loading) action.onClick(record)
 						}}
 						onCancel={e => e?.stopPropagation()}
 					>
@@ -136,6 +161,7 @@ export function DataTable<RecordType extends object = Record<string, unknown>>({
 	scroll,
 	actions,
 	maxAction,
+	emptyAction,
 	actionFixed,
 	columns,
 	pagination,
@@ -168,7 +194,9 @@ export function DataTable<RecordType extends object = Record<string, unknown>>({
 				key: 'crud-kit-action',
 				align: actions.length > 1 ? 'right' : 'center',
 				fixed: actionFixed ? 'right' : undefined,
-				render: (_, record) => <ActionCell record={record} actions={actions} maxAction={maxAction} />
+				render: (_, record) => (
+					<ActionCell record={record} actions={actions} maxAction={maxAction} emptyAction={emptyAction} />
+				)
 			}
 		: undefined
 	const mappedColumns = mapColumns(columns, emptyPlaceholder)

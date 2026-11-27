@@ -15,6 +15,8 @@ A schema-driven CRUD component toolkit for React, built on Ant Design.
 | 只需要表单或查询、弹窗、表格         | `SchemaForm` / `SearchForm` / `ModalForm` / `DataTable` |
 | 在已有 antd Form 中复用字段或控件    | `FormFields` / `PasswordInput`                          |
 
+选型补充：页面有消费列表数据的面板（概览计数、主从联动、详情抽屉等）时，直接用 `useCrud` + `DataTable` 组合读取 `crud.data`；`CrudPage` 不向外暴露列表数据，不要硬套。
+
 ## 安装
 
 包发布到 npm 后，可在 React 项目中安装：
@@ -216,8 +218,10 @@ export default function GroupedForm() {
 - `showIndex` 默认 `false`；传入 `showIndex` 或 `showIndex={true}` 时，在业务列前显示居中的“序号”列。序号按 `(current - 1) * pageSize + 当前页行位置` 跨页连续编号，行位置从 `1` 开始；每页 10 条时第二页从 `11` 开始。支持受控、非受控分页，`pagination={false}` 时从 `1` 顺序编号；排序、筛选后按显示顺序重新编号，不改变记录或替代 `rowKey`。
 - `indexFixed` 默认 `false`；与 `showIndex`、`scroll.x` 配合将序号固定在左侧，不自动开启序号列；可与固定选择列、右固定操作列共存，不影响跨页编号。
 - `actions` 每项通过 `onClick(record)` 执行操作，`hidden(record)` / `disabled(record)` 控制显隐与禁用。
+- `loading` 传布尔或 `loading(record)`。加载中按钮只显示转圈动画，隐藏原文字或图标，不触发 `onClick`。异步行操作的 loading 状态由调用方维护。
+- `emptyAction` 在行内操作全部被 `hidden` 隐藏时渲染占位 ReactNode（如“无可用操作”），不传保持空白。
 - 不传 `icon` 渲染文字按钮；传入任意图标 ReactNode 则渲染图标按钮，Tooltip 显示 `title`。图标按钮建议提供字符串 `title`，以生成可访问名称。
-- `confirm: true` 启用删除等操作的二次确认，`confirmText` 可自定义提示。
+- `confirm: true` 启用二次确认，`confirmText` 可自定义提示。确认框已打开时，进入 loading 会禁用确认按钮。
 - `maxAction` 为正整数时只展示前 N 个可见操作，超出部分不渲染，不生成“更多”菜单。
 - `actionFixed` 将操作列固定在右侧，需要同时配置 `scroll.x`。
 - `autoHeight` 默认关闭；开启后填满限定高度父容器的剩余空间（父容器使用纵向 flex，或给表格所在容器明确高度），表头和分页固定，数据区内部滚动。需引入 `style.css`；显式 `scroll.y` 优先，`virtual` 模式不启用自适应，仍需自行提供数值 `scroll.y`。
@@ -353,7 +357,8 @@ const actions: CrudPageConfig<User, Filter, Values>['actions'] = [
 - 内置工具栏 `action` 为 `create/refresh/removeSelected`；内置行操作为 `detail/edit/remove`，须提供稳定且不重复的 `key`。
 - 自定义工具栏用 `onClick(crud)`，自定义行操作用 `onClick(record, crud)`，上下文即独立 Hook 的返回值，可读取 `selectedRows` 并按需 `await crud.refresh()`。自定义业务操作不自动刷新。
 - 工具栏支持 `icon/type/danger`、`hidden(crud)`、`disabled(crud)`；行操作沿用 DataTable 的图标、确认与 `hidden(record)`、`disabled(record)`。
-- 保存、删除和自定义操作期间禁用其他操作。自定义异步回调应返回完整 Promise，组件会处理忙碌状态和错误；自定义任务本身的取消与事务由业务方负责。
+- 保存、删除和自定义操作期间禁用其他操作。自定义行操作的自动 loading 只显示在触发的按钮上，并与显式配置的 `loading` 合并；列表刷新后按稳定的 `rowKey` 匹配原行。自定义异步回调应返回完整 Promise，组件会处理忙碌状态和错误；自定义任务本身的取消与事务由业务方负责。
+- 自定义行操作可配 `onError(cause)`：配置后错误交给该回调反馈（如 `message.error`），不再进入页面级 Alert；不传保持页面提示。回调内不要再抛错。
 - 该封装不提供跨路由共享、权限系统或数据缓存；复杂布局继续使用独立 Hook，不需要绕过组件内部状态。
 
 完整含详情与批量删除的配置见 [CrudPage Storybook 示例](src/CrudPage/CrudPage.stories.tsx)。这是一套基于当前 Hook 的配置接口，并非早期已删除 CrudPage API 的兼容恢复。
@@ -482,6 +487,19 @@ export default function AccountPage() {
 
 写入接口返回 `Promise<unknown>`：**resolve 表示成功，reject 表示失败**。业务响应中的 `success: false` 或 HTTP 非成功状态必须由适配层转为抛出错误。`fetch` 应传 `{ signal }` 并检查 `response.ok`，再将实际响应转换为 `{ data, total }`；不要假定 `fetch` 遇到 HTTP 错误会自动 reject。
 
+库不内置成功提示；成功反馈由适配层在写入 resolve 后发出（如 `await api.create(values); message.success('已新建')`），或调用方按 `submit/remove` 返回的 `true` 自行提示。
+
+客户端分页不需要额外开关：`list` 忽略分页参数返回全量数据，antd Table 会按 `current/pageSize` 自动切片：
+
+```ts
+const list = async (_query: unknown, signal: AbortSignal) => {
+	const data = await fetchAllRecords(signal)
+	return { data, total: data.length }
+}
+```
+
+注意每次翻页仍会重新调用 `list`；数据量大时改用服务端分页。
+
 ### 返回状态与方法
 
 | 成员                                                                           | 用途                                                                                                                         |
@@ -539,6 +557,38 @@ pnpm check             # lint、类型检查、测试与组件构建
 pnpm dev               # 监听组件构建
 pnpm build-storybook   # 生成 storybook-static 静态文档
 ```
+
+### 本地联调（file: 依赖）
+
+应用通过 `"antd-crud-kit": "file:../antd-crud-kit"` 本地消费本库时，先在库目录跑 `pnpm dev`（或 `pnpm build`）保证 `dist` 最新，再处理三个常见坑：
+
+1. **浏览器双 React**（Invalid hook call）：应用与库各自解析了一份 React。应用 `vite.config.ts` 加：
+
+```ts
+export default defineConfig({
+	resolve: { dedupe: ['react', 'react-dom'] }
+})
+```
+
+2. **Vitest 双 React**：`resolve.dedupe` 对外部化依赖不生效，需要 alias 指向应用自己的副本，并把库 inline 进测试转换：
+
+```ts
+// vitest.config.ts（应用侧）
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+	resolve: {
+		alias: {
+			react: fileURLToPath(new URL('./node_modules/react', import.meta.url)),
+			'react-dom': fileURLToPath(new URL('./node_modules/react-dom', import.meta.url))
+		}
+	},
+	test: { server: { deps: { inline: ['antd-crud-kit'] } } }
+})
+```
+
+3. **旧预构建缓存**：换包管理器或重装依赖后，旧 dev server 的预构建缓存会失效报错；删除应用的 `node_modules/.vite` 并重启 dev server。库代码更新后若应用仍拿到旧产物，重新安装依赖再清缓存。
 
 ## 迁移说明（破坏性变更）
 

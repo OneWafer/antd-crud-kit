@@ -1,13 +1,13 @@
 import { EditOutlined } from '@ant-design/icons'
 import { composeStories } from '@storybook/react-vite'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { TableColumnsType } from 'antd'
 import { describe, expect, it, vi } from 'vitest'
 import type { DataTableProps, TableAction } from '../index'
 import { DataTable } from '../index'
 import * as stories from './DataTable.stories'
 
-const { WithActions: ActionTable } = composeStories(stories)
+const { ActionLoading, WithActions: ActionTable } = composeStories(stories)
 
 interface User {
 	id: number
@@ -566,6 +566,60 @@ describe('DataTable 骨架', () => {
 		expect(deletes[1].disabled).toBe(false)
 	})
 
+	it('loading 支持布尔与按行函数，只显示加载动画并保留按钮名称', () => {
+		const onClick = vi.fn()
+		render(
+			<DataTable<User>
+				rowKey='id'
+				columns={columns}
+				dataSource={dataSource}
+				pagination={false}
+				actions={[
+					{ title: '操作一', loading: record => record.id === 7, onClick },
+					{ title: '操作二', icon: <EditOutlined />, loading: true, onClick }
+				]}
+			/>
+		)
+		const [loadingButton, idleButton] = screen.getAllByRole('button', { name: '操作一' })
+		const [iconButton] = screen.getAllByRole('button', { name: '操作二' })
+		expect(loadingButton.getAttribute('aria-busy')).toBe('true')
+		expect(loadingButton.querySelector('.ant-btn-loading-icon')).not.toBeNull()
+		expect(getComputedStyle(within(loadingButton).getByText('操作一')).opacity).toBe('0')
+		expect(idleButton.classList.contains('ant-btn-loading')).toBe(false)
+		expect(iconButton.querySelector('.ant-btn-loading-icon')).not.toBeNull()
+		expect(iconButton.querySelector<HTMLElement>('.anticon-edit')?.parentElement?.style.opacity).toBe('0')
+		fireEvent.click(loadingButton)
+		fireEvent.click(iconButton)
+		expect(onClick).not.toHaveBeenCalled()
+	})
+
+	it('emptyAction 在行内操作全部隐藏时渲染占位，有可见操作时不渲染', () => {
+		const { rerender } = render(
+			<DataTable<User>
+				rowKey='id'
+				columns={columns}
+				dataSource={[dataSource[0]]}
+				pagination={false}
+				actions={[{ title: '编辑', hidden: () => true, onClick: vi.fn() }]}
+				emptyAction={<span>无可用操作</span>}
+			/>
+		)
+		expect(screen.getByText('无可用操作')).toBeTruthy()
+		expect(screen.queryByRole('button', { name: '编辑' })).toBeNull()
+		rerender(
+			<DataTable<User>
+				rowKey='id'
+				columns={columns}
+				dataSource={[dataSource[0]]}
+				pagination={false}
+				actions={[{ title: '编辑', onClick: vi.fn() }]}
+				emptyAction={<span>无可用操作</span>}
+			/>
+		)
+		expect(screen.queryByText('无可用操作')).toBeNull()
+		expect(screen.getByRole('button', { name: '编辑' })).toBeTruthy()
+	})
+
 	it('confirm 先弹确认，确认后才触发 onClick，取消不触发', async () => {
 		const onClick = vi.fn()
 		render(
@@ -591,6 +645,30 @@ describe('DataTable 骨架', () => {
 			expect(screen.getByText('确认删除？').closest('.ant-popover')?.className).toContain('ant-zoom-big-leave')
 		)
 		expect(onClick).toHaveBeenCalledTimes(1)
+	})
+
+	it('确认框打开后进入 loading 会禁用确认，结束后可继续确认', async () => {
+		const onClick = vi.fn()
+		const table = (loading: boolean) => (
+			<DataTable<User>
+				rowKey='id'
+				columns={columns}
+				dataSource={[dataSource[0]]}
+				pagination={false}
+				actions={[{ title: '执行操作', confirm: true, loading, onClick }]}
+			/>
+		)
+		const { rerender } = render(table(false))
+		fireEvent.click(screen.getByRole('button', { name: '执行操作' }))
+		const confirmButton = (await screen.findByRole('button', { name: /确\s*认/ })) as HTMLButtonElement
+		rerender(table(true))
+		expect(confirmButton.disabled).toBe(true)
+		fireEvent.click(confirmButton)
+		expect(onClick).not.toHaveBeenCalled()
+		rerender(table(false))
+		expect(confirmButton.disabled).toBe(false)
+		fireEvent.click(confirmButton)
+		expect(onClick).toHaveBeenCalledExactlyOnceWith(dataSource[0])
 	})
 
 	it('maxAction 截断显示，actionFixed 右固定', () => {
@@ -633,6 +711,28 @@ describe('DataTable 骨架', () => {
 		expect((await screen.findByRole('tooltip')).textContent).toContain('编辑')
 		fireEvent.click(button)
 		expect(onClick).toHaveBeenCalledWith(dataSource[0])
+	})
+
+	it('行操作加载示例中，各行独立加载，退场的动画不占宽', () => {
+		vi.useFakeTimers()
+		try {
+			render(<ActionLoading />)
+			const [first, second] = screen.getAllByRole('button', { name: '执行操作' })
+			const isLoading = (button: HTMLElement) => button.classList.contains('ant-btn-loading')
+			fireEvent.click(first)
+			expect([isLoading(first), isLoading(second)]).toEqual([true, false])
+			act(() => vi.advanceTimersByTime(500))
+			fireEvent.click(second)
+			expect([isLoading(first), isLoading(second)]).toEqual([true, true])
+			act(() => vi.advanceTimersByTime(1000))
+			expect([isLoading(first), isLoading(second)]).toEqual([false, true])
+			const leavingIcon = first.querySelector<HTMLElement>('.ant-btn-loading-icon')
+			expect(leavingIcon?.style.position).toBe('absolute')
+			act(() => vi.advanceTimersByTime(500))
+			expect(isLoading(second)).toBe(false)
+		} finally {
+			vi.useRealTimers()
+		}
 	})
 
 	it('示例操作栏记录编辑与确认删除，文档源码不展开运行时实例', async () => {
