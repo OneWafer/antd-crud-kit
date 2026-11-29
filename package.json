@@ -1,6 +1,6 @@
 {
 	"name": "antd-crud-kit",
-	"version": "0.0.0",
+	"version": "0.0.1",
 	"description": "A schema-driven CRUD component toolkit for React, built on Ant Design.",
 	"keywords": [
 		"antd",
