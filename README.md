@@ -128,6 +128,19 @@ export default function AccountForm() {
 | `DataTable`     | 表格与行操作栏                  | `rowKey`、`columns`、`dataSource`、`actions`                       |
 | `CrudPage`      | 配置式查询、表格与 CRUD 流程    | `config`（请求、字段、列、详情、工具栏、行操作）                   |
 
+### 与原生 antd 的默认差异
+
+只替换组件名会改变下列行为，需要保持原样时按右列显式传参。
+
+| 组件         | 默认行为                                                       | 保持原行为的写法                                                                         |
+| ------------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `DataTable`  | `size='small'`                                                 | 显式传原 `size`                                                                          |
+| `DataTable`  | 无自定义 `render` 的列把 `null`、`undefined`、`''` 显示为 `--` | `emptyPlaceholder={null}`                                                                |
+| `DataTable`  | `ellipsis: true` 的列溢出时用 Tooltip 替代原生 `title`         | 列上写 `ellipsis: { showTitle: true }`                                                   |
+| `ModalForm`  | 点击遮罩不关闭                                                 | `mask={{ closable: true }}`                                                              |
+| `ModalForm`  | 关闭时重置表单；`values` 只在打开时回填一次                    | 需要保留草稿时自行组合 `Modal` + `SchemaForm`                                            |
+| `FormFields` | 视口 ≤575px 时强制单列                                         | 按 antd 断点切换：`const screens = Grid.useBreakpoint()`，`columns={screens.md ? 2 : 1}` |
+
 ### 表单配置
 
 - `widget` 可传注册名称或组件本身（如 `widget: Input`）；`widgetProps` 传入控件属性。内置包括 `Input`、`Password`、`PasswordInput`、`TextArea`、`Select`、`Switch`、日期控件等；自定义名称通过 `widgets` 注入。字符串名称保留对应控件属性类型推导；直接组件分支不自动推导 `widgetProps`，可自行使用 `satisfies ComponentProps<typeof MyInput>` 检查属性。
@@ -208,6 +221,7 @@ export default function GroupedForm() {
 - 搜索校验成功后调用 `onSearch(values)`；重置先执行 `resetFields()` 恢复初始值，再调用 `onReset()`，不会自动触发 `onSearch`。
 - `ModalForm.values` 仅在关闭→打开时初始化：先重置，再回填；打开期间 `values` 变化或普通重渲染不覆盖草稿。关闭时重置，无 `values` 的新建恢复 `initialValues`。切换记录请关闭重开或更换 React `key`；打开后的异步回填请用 `form.setFieldsValue`。默认不能点击遮罩关闭，可用 `name` 生成独立字段 id。
 - Modal 确认按钮、表单提交按钮和外部 `form.submit()` 共用校验与 `onOk(values)` 保存入口。调用方负责保存、处理错误、设置 `confirmLoading` 和成功后关闭；失败应保留弹窗与草稿，组件不自动关闭或吞错。
+- `ModalForm` 顶层属性传给 Modal（`fields`、`columns`、`layout`、`initialValues` 等表单快捷属性除外）；其余 Form 属性放进 `formProps`，如 `onValuesChange`、`onFinishFailed`、`preserve`、`requiredMark`、`labelCol`、`className`，避免与 Modal 同名属性混用。提交统一走 `onOk`，`formProps` 不接受 `onFinish`。
 
 ### 表格与操作栏
 
@@ -222,8 +236,9 @@ export default function GroupedForm() {
 - `emptyAction` 在行内操作全部被 `hidden` 隐藏时渲染占位 ReactNode（如“无可用操作”），不传保持空白。
 - 不传 `icon` 渲染文字按钮；传入任意图标 ReactNode 则渲染图标按钮，Tooltip 显示 `title`。图标按钮建议提供字符串 `title`，以生成可访问名称。
 - `confirm: true` 启用二次确认，`confirmText` 可自定义提示。确认框已打开时，进入 loading 会禁用确认按钮。
-- `maxAction` 为正整数时只展示前 N 个可见操作，超出部分不渲染，不生成“更多”菜单。
+- `maxAction` 为正整数时平铺前 N 个可见操作，其余收进 Ellipsis 图标菜单，鼠标悬停即可展开；保留点击触发供键盘和触屏使用。菜单项保留 `icon`、`disabled`；loading 中的项禁用；`confirm` 项先弹确认框再执行；点击不触发行点击。
 - `actionFixed` 将操作列固定在右侧，需要同时配置 `scroll.x`。
+- `actionColumn` 覆盖自动操作列的 `title`、`width`、`fixed`、`align` 等列属性（`render` 由组件生成），优先级高于 `actionFixed`。
 - `autoHeight` 默认关闭；开启后填满限定高度父容器的剩余空间（父容器使用纵向 flex，或给表格所在容器明确高度），表头和分页固定，数据区内部滚动。需引入 `style.css`；显式 `scroll.y` 优先，`virtual` 模式不启用自适应，仍需自行提供数值 `scroll.y`。
 
 ```tsx

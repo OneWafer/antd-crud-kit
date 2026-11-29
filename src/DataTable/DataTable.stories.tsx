@@ -35,7 +35,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					'透传 antd Table 属性，必须提供稳定 rowKey；size 默认 small 可覆盖。默认字段列空值显示 --，ellipsis 列溢出时显示 Tooltip；showIndex 显示跨页连续序号，indexFixed 将序号固定左侧。actions 支持确认/禁用/隐藏/加载/截断/右固定。使用时引入 antd-crud-kit/style.css。示例数据为虚构数据。'
+					'透传 antd Table 属性，必须提供稳定 rowKey；size 默认 small 可覆盖。默认字段列空值显示 --，ellipsis 列溢出时显示 Tooltip；showIndex 显示跨页连续序号，indexFixed 将序号固定左侧。actions 支持确认/禁用/隐藏/加载/右固定，maxAction 将超出的操作收进 Ellipsis 图标菜单，悬停即可展开，actionColumn 覆盖操作列标题与宽度。使用时引入 antd-crud-kit/style.css。示例数据为虚构数据。'
 			}
 		}
 	}
@@ -275,6 +275,91 @@ export default function ActionTable() {
 			}
 		]
 
+		return (
+			<>
+				<DataTable<User> {...args} actions={actions} />
+				{log && (
+					<section aria-label='操作记录'>
+						<pre>{log}</pre>
+					</section>
+				)}
+			</>
+		)
+	}
+}
+
+export const MoreActions: Story = {
+	name: '操作折叠与操作列配置',
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'maxAction={2} 平铺前两个可见操作，其余通过 Ellipsis 图标悬停展开，无需点击；使用通用名称“操作一/二/三”，第二行“操作二”禁用，“操作三”需二次确认，点击不触发行点击。actionColumn 覆盖操作列标题与宽度。'
+			},
+			source: {
+				type: 'code',
+				language: 'tsx',
+				code: `import { useState } from 'react'
+import type { TableAction } from 'antd-crud-kit'
+import { DataTable } from 'antd-crud-kit'
+import 'antd-crud-kit/style.css'
+
+interface User {
+  id: number
+  name: string
+  email: string
+}
+
+const columns = [
+  { title: '姓名', dataIndex: 'name' },
+  { title: '邮箱', dataIndex: 'email' }
+]
+const dataSource = [
+  { id: 1, name: '示例用户一', email: 'user1@example.com' },
+  { id: 2, name: '示例用户二', email: 'user2@example.com' }
+]
+
+export default function MoreActionTable() {
+  const [log, setLog] = useState<string>()
+  const actions: TableAction<User>[] = [
+    { title: '编辑', onClick: record => setLog(\`编辑：\${record.name}\`) },
+    { title: '详情', onClick: record => setLog(\`详情：\${record.name}\`) },
+    { title: '操作一', onClick: record => setLog(\`操作一：\${record.name}\`) },
+    { title: '操作二', disabled: record => record.id === 2, onClick: record => setLog(\`操作二：\${record.name}\`) },
+    { title: '操作三', confirm: true, onClick: record => setLog(\`操作三：\${record.name}\`) }
+  ]
+
+  return (
+    <>
+      <DataTable<User>
+        rowKey='id'
+        columns={columns}
+        dataSource={dataSource}
+        actions={actions}
+        maxAction={2}
+        actionColumn={{ title: '管理', width: 200 }}
+      />
+      {log && (
+        <section aria-label='操作记录'>
+          <pre>{log}</pre>
+        </section>
+      )}
+    </>
+  )
+}`
+			}
+		}
+	},
+	args: { ...Basic.args, rowKey: 'id', maxAction: 2, actionColumn: { title: '管理', width: 200 } },
+	render: args => {
+		const [log, setLog] = useState<string>()
+		const actions: TableAction<User>[] = [
+			{ title: '编辑', onClick: record => setLog(`编辑：${record.name}`) },
+			{ title: '详情', onClick: record => setLog(`详情：${record.name}`) },
+			{ title: '操作一', onClick: record => setLog(`操作一：${record.name}`) },
+			{ title: '操作二', disabled: record => record.id === 2, onClick: record => setLog(`操作二：${record.name}`) },
+			{ title: '操作三', confirm: true, onClick: record => setLog(`操作三：${record.name}`) }
+		]
 		return (
 			<>
 				<DataTable<User> {...args} actions={actions} />

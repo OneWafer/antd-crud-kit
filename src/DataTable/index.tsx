@@ -1,5 +1,6 @@
-import type { TableColumnsType, TableColumnType } from 'antd'
-import { Button, Popconfirm, Space, Table, Tooltip, theme } from 'antd'
+import { EllipsisOutlined } from '@ant-design/icons'
+import type { MenuProps, TableColumnsType, TableColumnType } from 'antd'
+import { Button, Dropdown, Modal, Popconfirm, Space, Table, Tooltip, theme } from 'antd'
 import type { FocusEvent, MouseEvent, ReactNode } from 'react'
 import { useState } from 'react'
 import type { DataTableProps, TableAction } from './types'
@@ -67,28 +68,64 @@ function resolve<RecordType>(value: ReactNode | ((record: RecordType) => ReactNo
 	return typeof value === 'function' ? value(record) : value
 }
 
+function isLoading<RecordType>(action: TableAction<RecordType>, record: RecordType) {
+	return typeof action.loading === 'function' ? action.loading(record) : action.loading
+}
+
+function confirmTitle<RecordType>(action: TableAction<RecordType>, record: RecordType, title: ReactNode) {
+	return resolve(action.confirmText, record) ?? (typeof title === 'string' ? `确认${title}？` : '确认执行此操作？')
+}
+
+type ModalApi = ReturnType<typeof Modal.useModal>[0]
+
 function ActionCell<RecordType extends object>({
 	record,
 	actions,
 	maxAction,
-	emptyAction
+	emptyAction,
+	modal
 }: {
 	record: RecordType
 	actions: TableAction<RecordType>[]
 	maxAction?: number
 	emptyAction?: ReactNode
+	modal: ModalApi
 }) {
 	const { token } = theme.useToken()
 	const visible = actions.filter(action => !action.hidden?.(record))
 	if (!visible.length && emptyAction != null) return emptyAction
-	// shortcut: 超出 maxAction 的操作直接不渲染（与原实现一致），需要“更多”下拉时再升级
 	const showList = maxAction ? visible.slice(0, maxAction) : visible
+	const moreList = maxAction ? visible.slice(maxAction) : []
+	const moreItems: MenuProps['items'] = moreList.map((action, index) => {
+		const title = resolve(action.title, record)
+		return {
+			key: String(index),
+			label: title,
+			icon: action.icon,
+			disabled: action.disabled?.(record) || isLoading(action, record),
+			onClick: ({ domEvent }) => {
+				// 菜单渲染在 portal 中，React 事件仍会冒泡到行点击
+				domEvent.stopPropagation()
+				if (!action.confirm) {
+					action.onClick(record)
+					return
+				}
+				// shortcut: 确认框按点击时的 loading 状态放行，打开后再进入 loading 不会禁用确认；需要时改为受控确认框
+				modal.confirm({
+					title: confirmTitle(action, record, title),
+					okText: '确认',
+					cancelText: '取消',
+					onOk: () => action.onClick(record)
+				})
+			}
+		}
+	})
 
 	return (
 		<Space size={4}>
 			{showList.map((action, index) => {
 				const title = resolve(action.title, record)
-				const loading = typeof action.loading === 'function' ? action.loading(record) : action.loading
+				const loading = isLoading(action, record)
 				const button = (
 					<Button
 						// biome-ignore lint/suspicious/noArrayIndexKey: actions 是静态配置，顺序稳定不会重排
@@ -130,9 +167,7 @@ function ActionCell<RecordType extends object>({
 					<Popconfirm
 						// biome-ignore lint/suspicious/noArrayIndexKey: 同上，静态配置顺序稳定
 						key={index}
-						title={
-							resolve(action.confirmText, record) ?? (typeof title === 'string' ? `确认${title}？` : '确认执行此操作？')
-						}
+						title={confirmTitle(action, record, title)}
 						placement='topRight'
 						okText='确认'
 						cancelText='取消'
@@ -147,6 +182,18 @@ function ActionCell<RecordType extends object>({
 					</Popconfirm>
 				)
 			})}
+			{moreList.length > 0 && (
+				<Dropdown menu={{ items: moreItems }} trigger={['hover', 'click']} placement='bottomRight'>
+					<Button
+						type='link'
+						size='small'
+						icon={<EllipsisOutlined />}
+						aria-label='更多操作'
+						aria-haspopup='menu'
+						onClick={(e: MouseEvent) => e.stopPropagation()}
+					/>
+				</Dropdown>
+			)}
 		</Space>
 	)
 }
@@ -163,6 +210,7 @@ export function DataTable<RecordType extends object = Record<string, unknown>>({
 	maxAction,
 	emptyAction,
 	actionFixed,
+	actionColumn: actionColumnProps,
 	columns,
 	pagination,
 	onChange,
@@ -187,6 +235,8 @@ export function DataTable<RecordType extends object = Record<string, unknown>>({
 		onChange?.(...args)
 	}
 	const fitHeight = autoHeight && scroll?.y == null && !props.virtual
+	// “更多”菜单的确认框挂在表格外，避免 portal 内点击冒泡到行
+	const [modal, modalHolder] = Modal.useModal()
 	const tableClassName = `crud-kit-table${fitHeight ? ' crud-kit-table-auto-height' : ''}${className ? ` ${className}` : ''}`
 	const actionColumn: TableColumnType<RecordType> | undefined = actions?.length
 		? {
@@ -194,8 +244,9 @@ export function DataTable<RecordType extends object = Record<string, unknown>>({
 				key: 'crud-kit-action',
 				align: actions.length > 1 ? 'right' : 'center',
 				fixed: actionFixed ? 'right' : undefined,
+				...actionColumnProps,
 				render: (_, record) => (
-					<ActionCell record={record} actions={actions} maxAction={maxAction} emptyAction={emptyAction} />
+					<ActionCell record={record} actions={actions} maxAction={maxAction} emptyAction={emptyAction} modal={modal} />
 				)
 			}
 		: undefined
@@ -211,14 +262,17 @@ export function DataTable<RecordType extends object = Record<string, unknown>>({
 	}
 
 	return (
-		<Table<RecordType>
-			{...props}
-			pagination={pagination}
-			onChange={handleChange}
-			size={size}
-			scroll={fitHeight ? { ...scroll, y: '100%' } : scroll}
-			columns={showIndex ? [indexColumn, ...(tableColumns ?? [])] : tableColumns}
-			className={tableClassName}
-		/>
+		<>
+			{modalHolder}
+			<Table<RecordType>
+				{...props}
+				pagination={pagination}
+				onChange={handleChange}
+				size={size}
+				scroll={fitHeight ? { ...scroll, y: '100%' } : scroll}
+				columns={showIndex ? [indexColumn, ...(tableColumns ?? [])] : tableColumns}
+				className={tableClassName}
+			/>
+		</>
 	)
 }

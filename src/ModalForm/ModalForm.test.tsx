@@ -7,7 +7,7 @@ import type { ModalFormProps } from '../index'
 import { ModalForm } from '../index'
 import * as stories from './ModalForm.stories'
 
-const { Basic: AccountModal } = composeStories(stories)
+const { Basic: AccountModal, WithFormProps } = composeStories(stories)
 
 const fields: ModalFormProps['fields'] = [
 	{ name: 'nickname', label: '昵称', widget: 'Input', rules: [{ required: true, message: '请输入昵称' }] }
@@ -120,6 +120,45 @@ describe('ModalForm 表单弹窗', () => {
 		fireEvent.change(screen.getByRole('textbox', { name: '昵称' }), { target: { value: 'demo' } })
 		fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }))
 		await waitFor(() => expect(onOk).toHaveBeenCalledWith({ nickname: 'demo' }))
+	})
+
+	it('formProps 只传给表单：联动、校验失败回调、requiredMark 与 className 不落到 Modal', async () => {
+		const onValuesChange = vi.fn()
+		const onFinishFailed = vi.fn()
+		const onOk = vi.fn()
+		render(
+			<ModalForm
+				open
+				className='modal-only'
+				fields={fields}
+				okText='保存'
+				onOk={onOk}
+				formProps={{ className: 'form-only', requiredMark: false, onValuesChange, onFinishFailed }}
+			/>
+		)
+		const dialog = screen.getByRole('dialog')
+		const form = dialog.querySelector('form') as HTMLFormElement
+		expect(form.classList.contains('form-only')).toBe(true)
+		expect(form.classList.contains('crud-kit-form')).toBe(true)
+		expect(form.classList.contains('modal-only')).toBe(false)
+		expect(document.querySelector('.modal-only .form-only')).not.toBeNull()
+		expect(form.querySelector('.ant-form-item-required-mark-hidden')).not.toBeNull()
+
+		fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }))
+		await waitFor(() => expect(onFinishFailed).toHaveBeenCalledOnce())
+		expect(onOk).not.toHaveBeenCalled()
+		fireEvent.change(screen.getByLabelText('昵称'), { target: { value: 'demo' } })
+		expect(onValuesChange).toHaveBeenLastCalledWith({ nickname: 'demo' }, { nickname: 'demo' })
+	})
+
+	it('formProps 示例标注可选字段，onValuesChange 实时更新预览', async () => {
+		render(<WithFormProps />)
+		fireEvent.click(screen.getByRole('button', { name: '打开弹窗' }))
+		const nickname = await screen.findByRole('textbox', { name: '昵称' })
+		expect(screen.getByText('实时预览：（未填写昵称）')).toBeTruthy()
+		expect(document.querySelector('.ant-form-item-optional')).not.toBeNull()
+		fireEvent.change(nickname, { target: { value: 'demo' } })
+		expect(screen.getByText('实时预览：demo')).toBeTruthy()
 	})
 
 	it('打开时回填 values，关闭后重置字段', async () => {

@@ -7,7 +7,7 @@ import type { DataTableProps, TableAction } from '../index'
 import { DataTable } from '../index'
 import * as stories from './DataTable.stories'
 
-const { ActionLoading, WithActions: ActionTable } = composeStories(stories)
+const { ActionLoading, WithActions: ActionTable, MoreActions } = composeStories(stories)
 
 interface User {
 	id: number
@@ -671,7 +671,7 @@ describe('DataTable 骨架', () => {
 		expect(onClick).toHaveBeenCalledExactlyOnceWith(dataSource[0])
 	})
 
-	it('maxAction 截断显示，actionFixed 右固定', () => {
+	it('maxAction 超出部分收进“更多”菜单，actionFixed 右固定，actionColumn 覆盖列配置', () => {
 		const actions: TableAction<User>[] = ['一', '二', '三'].map(title => ({ title, onClick: vi.fn() }))
 		const { container } = render(
 			<DataTable<User>
@@ -682,14 +682,66 @@ describe('DataTable 骨架', () => {
 				actions={actions}
 				maxAction={2}
 				actionFixed
+				actionColumn={{ title: '管理', width: 180 }}
 				scroll={{ x: 900 }}
 			/>
 		)
 		expect(screen.getByRole('button', { name: '一' })).toBeTruthy()
 		expect(screen.getByRole('button', { name: '二' })).toBeTruthy()
 		expect(screen.queryByRole('button', { name: '三' })).toBeNull()
+		const moreButton = screen.getByRole('button', { name: '更多操作' })
+		expect(moreButton.querySelector('.anticon-ellipsis')).not.toBeNull()
+		expect(moreButton.textContent).toBe('')
 		// antd 6 固定列用逻辑属性类名 fix-end（旧版 fix-right）
-		expect(container.querySelector('th.ant-table-cell-fix-end')?.textContent).toBe('操作')
+		expect(container.querySelector('th.ant-table-cell-fix-end')?.textContent).toBe('管理')
+		expect(container.querySelector<HTMLElement>('colgroup col:last-child')?.style.width).toBe('180px')
+	})
+
+	it('“更多”菜单保留禁用、加载与确认语义，点击不冒泡到行', async () => {
+		const plain = vi.fn()
+		const confirmed = vi.fn()
+		const rowClick = vi.fn()
+		render(
+			<DataTable<User>
+				rowKey='id'
+				columns={columns}
+				dataSource={[dataSource[0]]}
+				pagination={false}
+				onRow={() => ({ onClick: rowClick })}
+				maxAction={1}
+				actions={[
+					{ title: '编辑', onClick: vi.fn() },
+					{ title: '归档', onClick: plain },
+					{ title: '停用', disabled: () => true, onClick: vi.fn() },
+					{ title: '同步', loading: true, onClick: vi.fn() },
+					{ title: '删除', confirm: true, onClick: confirmed }
+				]}
+			/>
+		)
+		fireEvent.mouseEnter(screen.getByRole('button', { name: '更多操作' }))
+		const item = (name: string) => screen.getByRole('menuitem', { name })
+		await waitFor(() => expect(item('归档')).toBeTruthy())
+		expect(item('停用').getAttribute('aria-disabled')).toBe('true')
+		expect(item('同步').getAttribute('aria-disabled')).toBe('true')
+		fireEvent.click(item('归档'))
+		expect(plain).toHaveBeenCalledExactlyOnceWith(dataSource[0])
+		fireEvent.click(item('删除'))
+		const dialog = await screen.findByRole('dialog', { name: '确认删除？' })
+		expect(confirmed).not.toHaveBeenCalled()
+		fireEvent.click(within(dialog).getByRole('button', { name: /确\s*认/ }))
+		await waitFor(() => expect(confirmed).toHaveBeenCalledExactlyOnceWith(dataSource[0]))
+		expect(rowClick).not.toHaveBeenCalled()
+	})
+
+	it('操作折叠示例从“更多”菜单执行操作，操作列使用自定义标题', async () => {
+		render(<MoreActions />)
+		expect(screen.getByRole('columnheader', { name: '管理' })).toBeTruthy()
+		fireEvent.mouseEnter(screen.getAllByRole('button', { name: '更多操作' })[0])
+		const firstAction = await screen.findByRole('menuitem', { name: '操作一' })
+		expect(screen.getByRole('menuitem', { name: '操作二' })).toBeTruthy()
+		expect(screen.getByRole('menuitem', { name: '操作三' })).toBeTruthy()
+		fireEvent.click(firstAction)
+		expect(screen.getByRole('region', { name: '操作记录' }).textContent).toBe('操作一：示例用户一')
 	})
 
 	it('图标模式渲染 icon 与 Tooltip，aria-label 用 title 补无障碍名字', async () => {

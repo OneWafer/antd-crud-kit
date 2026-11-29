@@ -26,6 +26,8 @@ export type ModalFormProps<
 	Pick<SchemaFormProps<Values, Custom>, FormKeys> & {
 		values?: Values
 		onOk?: (values: Values) => void | Promise<void>
+		/** 其余 Form 属性单独传入，避免与 Modal 同名属性（className、style 等）混用；提交统一走 onOk */
+		formProps?: Omit<SchemaFormProps<Values, Custom>, FormKeys | 'onFinish'>
 	}
 
 export function ModalForm<Values = Record<string, unknown>, Custom extends WidgetRegistry = Record<never, never>>({
@@ -44,6 +46,7 @@ export function ModalForm<Values = Record<string, unknown>, Custom extends Widge
 	values,
 	open,
 	onOk,
+	formProps,
 	...props
 }: ModalFormProps<Values, Custom>) {
 	const [innerForm] = Form.useForm<Values>()
@@ -65,6 +68,7 @@ export function ModalForm<Values = Record<string, unknown>, Custom extends Widge
 	return (
 		<Modal mask={{ closable: false }} {...props} open={open} onOk={() => resultForm.submit()}>
 			<SchemaForm<Values, Custom>
+				{...formProps}
 				name={name}
 				form={resultForm}
 				fields={fields}

@@ -1,4 +1,4 @@
-import type { TableProps } from 'antd'
+import type { TableColumnType, TableProps } from 'antd'
 import type { ReactNode } from 'react'
 
 /** 操作项：icon 由使用方注入 ReactNode（如 @ant-design/icons 元素），库不绑定图标体系 */
@@ -30,7 +30,10 @@ export type DataTableProps<RecordType extends object = Record<string, unknown>> 
 	actions?: TableAction<RecordType>[]
 	/** 行内操作全部被 hidden 隐藏时渲染的占位内容，不传保持空白 */
 	emptyAction?: ReactNode
+	/** 可见操作超过 N 个时，前 N 个平铺，其余通过 Ellipsis 图标悬停展开 */
 	maxAction?: number
 	// antd 的 fixed 需配合 scroll.x 才生效
 	actionFixed?: boolean
+	/** 覆盖自动操作列的 title、width、fixed、align 等，render 由组件生成 */
+	actionColumn?: Omit<TableColumnType<RecordType>, 'render'>
 }
