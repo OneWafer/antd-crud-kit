@@ -8,6 +8,12 @@ export interface TableAction<RecordType = Record<string, unknown>> {
 	icon?: ReactNode
 	confirm?: boolean
 	confirmText?: ReactNode | ((record: RecordType) => ReactNode)
+	/** Popconfirm / 确认框的补充说明，仅 confirm 时展示 */
+	confirmDescription?: ReactNode | ((record: RecordType) => ReactNode)
+	/** 确认按钮文案，默认「确认」 */
+	okText?: ReactNode | ((record: RecordType) => ReactNode)
+	/** 危险操作：文字按钮与确认按钮使用 danger 样式 */
+	danger?: boolean
 	disabled?: (record: RecordType) => boolean
 	loading?: boolean | ((record: RecordType) => boolean)
 	hidden?: (record: RecordType) => boolean

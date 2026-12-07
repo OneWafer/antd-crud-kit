@@ -647,6 +647,38 @@ describe('DataTable 骨架', () => {
 		expect(onClick).toHaveBeenCalledTimes(1)
 	})
 
+	it('danger 操作使用危险样式，确认框展示说明与自定义确认文案', async () => {
+		const onClick = vi.fn()
+		render(
+			<DataTable<User>
+				rowKey='id'
+				columns={columns}
+				dataSource={[dataSource[0]]}
+				pagination={false}
+				actions={[
+					{
+						title: '退订',
+						danger: true,
+						confirm: true,
+						confirmText: '确认退订该订阅？',
+						confirmDescription: '退订是终态，不可撤销。',
+						okText: '退订',
+						onClick
+					}
+				]}
+			/>
+		)
+		const trigger = screen.getByRole('button', { name: '退订' })
+		expect(trigger.className).toContain('ant-btn-dangerous')
+		fireEvent.click(trigger)
+		const title = await screen.findByText('确认退订该订阅？')
+		expect(screen.getByText('退订是终态，不可撤销。')).toBeTruthy()
+		const popover = title.closest('.ant-popover')
+		expect(popover).toBeTruthy()
+		fireEvent.click(within(popover as HTMLElement).getByRole('button', { name: '退订' }))
+		await waitFor(() => expect(onClick).toHaveBeenCalledWith(dataSource[0]))
+	})
+
 	it('确认框打开后进入 loading 会禁用确认，结束后可继续确认', async () => {
 		const onClick = vi.fn()
 		const table = (loading: boolean) => (

@@ -69,11 +69,12 @@ export function SearchForm<Values = Record<string, unknown>, Custom extends Widg
 			actions={
 				<div className='crud-kit-search-actions'>
 					<Space>
-						<Button type='primary' htmlType='submit' loading={loading}>
+						<Button type='primary' htmlType='submit' loading={loading} autoInsertSpace={false}>
 							{searchText}
 						</Button>
 						<Button
 							htmlType='button'
+							autoInsertSpace={false}
 							onClick={() => {
 								resultForm.resetFields()
 								onReset?.()
@@ -82,7 +83,12 @@ export function SearchForm<Values = Record<string, unknown>, Custom extends Widg
 							{resetText}
 						</Button>
 						{foldable && (
-							<Button type='link' className='crud-kit-search-fold' onClick={() => setFold(value => !value)}>
+							<Button
+								type='link'
+								autoInsertSpace={false}
+								className='crud-kit-search-fold'
+								onClick={() => setFold(value => !value)}
+							>
 								{fold ? '展开' : '收起'}
 								<i className={fold ? 'crud-kit-search-arrow' : 'crud-kit-search-arrow crud-kit-search-arrow-up'} />
 							</Button>

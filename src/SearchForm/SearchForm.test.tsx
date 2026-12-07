@@ -87,7 +87,9 @@ describe('SearchForm 查询栏', () => {
 		const onReset = vi.fn()
 		render(<SearchForm fields={fields} onSearch={onSearch} onReset={onReset} />)
 		fireEvent.change(screen.getByRole('textbox', { name: '关键词' }), { target: { value: '示例' } })
-		fireEvent.click(screen.getByRole('button', { name: /搜\s*索/ }))
+		const searchButton = screen.getByRole('button', { name: '搜索' })
+		expect(searchButton.textContent).toBe('搜索')
+		fireEvent.click(searchButton)
 		await waitFor(() => expect(onSearch).toHaveBeenCalledWith({ keyword: '示例' }))
 
 		fireEvent.click(screen.getByRole('button', { name: /重\s*置/ }))

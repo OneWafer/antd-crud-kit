@@ -102,6 +102,7 @@ function ActionCell<RecordType extends object>({
 			key: String(index),
 			label: title,
 			icon: action.icon,
+			danger: action.danger,
 			disabled: action.disabled?.(record) || isLoading(action, record),
 			onClick: ({ domEvent }) => {
 				// 菜单渲染在 portal 中，React 事件仍会冒泡到行点击
@@ -113,7 +114,12 @@ function ActionCell<RecordType extends object>({
 				// shortcut: 确认框按点击时的 loading 状态放行，打开后再进入 loading 不会禁用确认；需要时改为受控确认框
 				modal.confirm({
 					title: confirmTitle(action, record, title),
-					okText: '确认',
+					content: resolve(action.confirmDescription, record),
+					okText: resolve(action.okText, record) ?? '确认',
+					okButtonProps: {
+						autoInsertSpace: false,
+						...(action.danger ? { danger: true } : {})
+					},
 					cancelText: '取消',
 					onOk: () => action.onClick(record)
 				})
@@ -134,6 +140,8 @@ function ActionCell<RecordType extends object>({
 						size='small'
 						aria-label={typeof title === 'string' || typeof title === 'number' ? String(title) : undefined}
 						aria-busy={loading || undefined}
+						autoInsertSpace={false}
+						danger={action.danger}
 						disabled={action.disabled?.(record)}
 						loading={loading}
 						// antd 在 loading 结束后仍会播放退场动画，图标始终不占宽
@@ -168,10 +176,15 @@ function ActionCell<RecordType extends object>({
 						// biome-ignore lint/suspicious/noArrayIndexKey: 同上，静态配置顺序稳定
 						key={index}
 						title={confirmTitle(action, record, title)}
+						description={resolve(action.confirmDescription, record)}
 						placement='topRight'
-						okText='确认'
+						okText={resolve(action.okText, record) ?? '确认'}
 						cancelText='取消'
-						okButtonProps={loading ? { disabled: true } : undefined}
+						okButtonProps={{
+							autoInsertSpace: false,
+							...(loading ? { disabled: true } : {}),
+							...(action.danger ? { danger: true } : {})
+						}}
 						onConfirm={e => {
 							e?.stopPropagation()
 							if (!loading) action.onClick(record)

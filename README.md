@@ -218,7 +218,7 @@ export default function GroupedForm() {
 
 - `SearchForm` 默认四列、filled 控件样式。Grid 超过 `columns - 1` 项时默认折叠；所有字段保持注册，超出项通过 `hidden` 隐藏且不占布局空间。高级条件的初始值、填写值、重置和校验始终有效；折叠字段校验失败会自动展开，调用方 `onFinishFailed` 仍会执行。
 - `SearchForm` 与 `ModalForm` 同样支持 `display='flex'`；Flex 查询栏显示全部字段并自动换行，不显示展开/收起按钮。
-- 搜索校验成功后调用 `onSearch(values)`；重置先执行 `resetFields()` 恢复初始值，再调用 `onReset()`，不会自动触发 `onSearch`。
+- 搜索校验成功后调用 `onSearch(values)`；重置先执行 `resetFields()` 恢复初始值，再调用 `onReset()`，不会自动触发 `onSearch`。搜索、重置、展开/收起关闭两字按钮自动插空格，可访问名称就是「搜索」「重置」「展开」「收起」。
 - `ModalForm.values` 仅在关闭→打开时初始化：先重置，再回填；打开期间 `values` 变化或普通重渲染不覆盖草稿。关闭时重置，无 `values` 的新建恢复 `initialValues`。切换记录请关闭重开或更换 React `key`；打开后的异步回填请用 `form.setFieldsValue`。默认不能点击遮罩关闭，可用 `name` 生成独立字段 id。
 - Modal 确认按钮、表单提交按钮和外部 `form.submit()` 共用校验与 `onOk(values)` 保存入口。调用方负责保存、处理错误、设置 `confirmLoading` 和成功后关闭；失败应保留弹窗与草稿，组件不自动关闭或吞错。
 - `ModalForm` 顶层属性传给 Modal（`fields`、`columns`、`layout`、`initialValues` 等表单快捷属性除外）；其余 Form 属性放进 `formProps`，如 `onValuesChange`、`onFinishFailed`、`preserve`、`requiredMark`、`labelCol`、`className`，避免与 Modal 同名属性混用。提交统一走 `onOk`，`formProps` 不接受 `onFinish`。
@@ -235,7 +235,7 @@ export default function GroupedForm() {
 - `loading` 传布尔或 `loading(record)`。加载中按钮只显示转圈动画，隐藏原文字或图标，不触发 `onClick`。异步行操作的 loading 状态由调用方维护。
 - `emptyAction` 在行内操作全部被 `hidden` 隐藏时渲染占位 ReactNode（如“无可用操作”），不传保持空白。
 - 不传 `icon` 渲染文字按钮；传入任意图标 ReactNode 则渲染图标按钮，Tooltip 显示 `title`。图标按钮建议提供字符串 `title`，以生成可访问名称。
-- `confirm: true` 启用二次确认，`confirmText` 可自定义提示。确认框已打开时，进入 loading 会禁用确认按钮。
+- `confirm: true` 启用二次确认，`confirmText` 可自定义提示，`confirmDescription` 写入确认框补充说明，`okText` 自定义确认按钮文案（默认「确认」）。`danger: true` 让操作按钮和确认按钮使用危险样式。操作按钮和确认按钮关闭两字自动插空格。确认框已打开时，进入 loading 会禁用确认按钮。
 - `maxAction` 为正整数时平铺前 N 个可见操作，其余收进 Ellipsis 图标菜单，鼠标悬停即可展开；保留点击触发供键盘和触屏使用。菜单项保留 `icon`、`disabled`；loading 中的项禁用；`confirm` 项先弹确认框再执行；点击不触发行点击。
 - `actionFixed` 将操作列固定在右侧，需要同时配置 `scroll.x`。
 - `actionColumn` 覆盖自动操作列的 `title`、`width`、`fixed`、`align` 等列属性（`render` 由组件生成），优先级高于 `actionFixed`。

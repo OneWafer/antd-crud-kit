@@ -35,7 +35,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					'透传 antd Table 属性，必须提供稳定 rowKey；size 默认 small 可覆盖。默认字段列空值显示 --，ellipsis 列溢出时显示 Tooltip；showIndex 显示跨页连续序号，indexFixed 将序号固定左侧。actions 支持确认/禁用/隐藏/加载/右固定，maxAction 将超出的操作收进 Ellipsis 图标菜单，悬停即可展开，actionColumn 覆盖操作列标题与宽度。使用时引入 antd-crud-kit/style.css。示例数据为虚构数据。'
+					'透传 antd Table 属性，必须提供稳定 rowKey；size 默认 small 可覆盖。默认字段列空值显示 --，ellipsis 列溢出时显示 Tooltip；showIndex 显示跨页连续序号，indexFixed 将序号固定左侧。actions 支持确认/禁用/隐藏/加载/危险样式/右固定，确认可带说明与自定义确认文案；maxAction 将超出的操作收进 Ellipsis 图标菜单，悬停即可展开，actionColumn 覆盖操作列标题与宽度。使用时引入 antd-crud-kit/style.css。示例数据为虚构数据。'
 			}
 		}
 	}
